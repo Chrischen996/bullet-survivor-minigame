@@ -1,0 +1,54 @@
+.gitignore
+  s_9e127a2ed702f8::t_ffe60e40379f18 1-7
+minigame-template/game.js
+  s_715b0771c1c681::t_438b37c9f2d636 1
+minigame-template/project.config.json
+  s_715b0771c1c681::t_a1f2e807da1b24 1-45
+minigame-template/project.private.config.json
+  s_715b0771c1c681::t_dc2fb02ba12948 1-23
+minigame-template/web/game.js
+  s_9e127a2ed702f8::t_cdafb979cb6851 1-1123
+minigame-template/web/index.html
+  s_715b0771c1c681::t_f140b520cccf0f 1-16
+work/build-web.js
+  s_9e127a2ed702f8::t_1b7bd3f83a12de 1-21
+work/pacing.js
+  s_9e127a2ed702f8::t_edbb8f5854c07e 1-85
+work/project.config.json.bak
+  s_9e127a2ed702f8::t_6b230abc122d4c 1-22
+work/regression-debug.js
+  s_9e127a2ed702f8::t_ebb87fa480d179 1-196
+work/regression-debug2.js
+  s_9e127a2ed702f8::t_2740615fb181a5 1-196
+work/regression-nuke-debug.js
+  s_9e127a2ed702f8::t_821346460e19a7 1-263
+work/regression.js
+  s_9e127a2ed702f8::t_cf8560f91b43fd 1-357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "040c98904f2b2cfd1bbd5811a41631827699633d",
+  "prompts": {},
+  "sessions": {
+    "s_715b0771c1c681": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26e13-eaa4-7013-b503-66747e01d6b1",
+        "model": "workbuddy-ai/hy4flash-free"
+      },
+      "human_author": "cjx02250297 <cjx02250297@antgroup.com>"
+    },
+    "s_9e127a2ed702f8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26e1c-ede8-7562-8e99-2c2d68ee99d9",
+        "model": "workbuddy-ai/hy4flash-free"
+      },
+      "human_author": "cjx02250297 <cjx02250297@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_ffe60e40379f18": 15
+  }
+}
