@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+*.log
+out/
+work/regression-debug*.js
+work/regression-nuke-debug.js
+work/project.config.json.bak
