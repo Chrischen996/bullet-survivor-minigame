@@ -1,10 +1,11 @@
 const fs = require('node:fs');
 let code = fs.readFileSync('minigame-template/js/main.js', 'utf8');
+code = code.replace(/\r\n/g, '\n');
 const wxTop = `const SYS_INFO = wx.getSystemInfoSync();
 const { windowWidth: W, windowHeight: H, pixelRatio: DPR } = SYS_INFO;
 const SAFE_TOP = Math.max(0, (SYS_INFO.safeArea && SYS_INFO.safeArea.top) || 0);
 const HUD_TOP = Math.max(30, SAFE_TOP + 8);`;
-const webTop = `const SYS_INFO = { windowWidth: window.innerWidth, windowHeight: window.innerHeight, pixelRatio: window.devicePixelRatio, safeArea: { top: 20 } };
+const webTop = `const SYS_INFO = { windowWidth: window.innerWidth, windowHeight: window.innerHeight, pixelRatio: window.devicePixelRatio, platform: 'web', safeArea: { top: 20 } };
 const { windowWidth: W, windowHeight: H, pixelRatio: DPR } = SYS_INFO;
 const SAFE_TOP = Math.max(0, (SYS_INFO.safeArea && SYS_INFO.safeArea.top) || 0);
 const HUD_TOP = Math.max(30, SAFE_TOP + 8);`;
@@ -14,8 +15,13 @@ code = code.replace('const canvas = wx.createCanvas();', "const canvas = documen
 code = code.replace('wx.onTouchStart((e) => {', 'document.addEventListener("touchstart", (e) => {');
 code = code.replace('wx.onTouchMove((e) => {', 'document.addEventListener("touchmove", (e) => {');
 code = code.replace('wx.onTouchEnd((e) => {', 'document.addEventListener("touchend", (e) => {');
-code = code.replaceAll("wx.getStorageSync('bullet_survivor_best')", 'localStorage.getItem("bullet_survivor_best")');
-code = code.replaceAll("wx.setStorageSync('bullet_survivor_best', score)", 'localStorage.setItem("bullet_survivor_best", score)');
+code = code.replace('wx.onTouchCancel((e) => {', 'document.addEventListener("touchcancel", (e) => {');
+code = code.replace('wx.onHide(pauseFromHide);', 'document.addEventListener("visibilitychange", () => { if (document.hidden) pauseFromHide(); else onAppShow(); });');
+code = code.replace('wx.onShow(onAppShow);', '');
+code = code.replaceAll("wx.getStorageSync('bullet_survivor_best_120')", 'localStorage.getItem("bullet_survivor_best_120")');
+code = code.replaceAll("wx.setStorageSync('bullet_survivor_best_120', bestScore)", 'localStorage.setItem("bullet_survivor_best_120", bestScore)');
+code = code.replaceAll('wx.getStorageSync(SUPPORTER_KEY)', 'localStorage.getItem(SUPPORTER_KEY)');
+code = code.replaceAll('wx.setStorageSync(SUPPORTER_KEY, true)', "localStorage.setItem(SUPPORTER_KEY, 'true')");
 if (/\bwx\.(createCanvas|getSystemInfoSync|onTouch|getStorageSync|setStorageSync)/.test(code)) throw new Error('unreplaced wx API remains');
 fs.writeFileSync('minigame-template/web/game.js', code);
 console.log('web/game.js generated:', code.split('\n').length, 'lines');

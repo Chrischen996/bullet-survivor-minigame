@@ -1,0 +1,100 @@
+{
+  "ok": true,
+  "checkedAt": "2026-12-17T16:00:08.895Z",
+  "runs": [
+    {
+      "viewport": "390x844",
+      "states": {
+        "start": "start",
+        "shop": "shop",
+        "backFromShop": "start",
+        "playing": "playing",
+        "levelup": "levelup",
+        "afterPick": "playing",
+        "offer": "offer",
+        "afterOffer": "playing",
+        "boss": 9,
+        "win": "win",
+        "resultShop": "shop",
+        "backToResult": "win"
+      },
+      "errors": [],
+      "keyTexts": [
+        "绝境通关!",
+        "绝境翻盘 · 这局值得吹一年！",
+        "分享战报",
+        "★ 星辉赞助者",
+        "首领",
+        "应急补给生效 · 下关保护 2 秒",
+        "终局首领出现!",
+        "绝境通关!",
+        "绝境翻盘 · 这局值得吹一年！",
+        "分享战报",
+        "★ 星辉赞助者",
+        "首领",
+        "应急补给生效 · 下关保护 2 秒",
+        "终局首领出现!",
+        "绝境通关!",
+        "绝境翻盘 · 这局值得吹一年！",
+        "分享战报",
+        "★ 星辉赞助者"
+      ]
+    },
+    {
+      "viewport": "320x568",
+      "states": {
+        "start": "start",
+        "shop": "shop",
+        "backFromShop": "start",
+        "playing": "playing",
+        "levelup": "levelup",
+        "afterPick": "playing",
+        "offer": "offer",
+        "afterOffer": "playing",
+        "boss": 9,
+        "win": "win",
+        "resultShop": "shop",
+        "backToResult": "win"
+      },
+      "errors": [],
+      "keyTexts": [
+        "绝境通关!",
+        "绝境翻盘 · 这局值得吹一年！",
+        "分享战报",
+        "★ 星辉赞助者",
+        "首领",
+        "应急补给生效 · 下关保护 2 秒",
+        "终局首领出现!",
+        "绝境通关!",
+        "绝境翻盘 · 这局值得吹一年！",
+        "分享战报",
+        "★ 星辉赞助者",
+        "首领",
+        "应急补给生效 · 下关保护 2 秒",
+        "终局首领出现!",
+        "绝境通关!",
+        "绝境翻盘 · 这局值得吹一年！",
+        "分享战报",
+        "★ 星辉赞助者"
+      ]
+    }
+  ],
+  "screenshots": [
+    "docs/evidence/screenshots/390x844-01-start.png",
+    "docs/evidence/screenshots/390x844-02-shop.png",
+    "docs/evidence/screenshots/390x844-03-shop-unlocked.png",
+    "docs/evidence/screenshots/390x844-04-start-supporter.png",
+    "docs/evidence/screenshots/390x844-05-levelup.png",
+    "docs/evidence/screenshots/390x844-06-offer.png",
+    "docs/evidence/screenshots/390x844-07-boss.png",
+    "docs/evidence/screenshots/390x844-08-result.png",
+    "docs/evidence/screenshots/320x568-01-start.png",
+    "docs/evidence/screenshots/320x568-02-shop.png",
+    "docs/evidence/screenshots/320x568-03-shop-unlocked.png",
+    "docs/evidence/screenshots/320x568-04-start-supporter.png",
+    "docs/evidence/screenshots/320x568-05-levelup.png",
+    "docs/evidence/screenshots/320x568-06-offer.png",
+    "docs/evidence/screenshots/320x568-07-boss.png",
+    "docs/evidence/screenshots/320x568-08-result.png"
+  ]
+}
