@@ -130,6 +130,26 @@ async function runViewport(browser, width, height, label, screenshots) {
   result.states.afterPick = await readEval(page, 'state');
   assert.equal(result.states.afterPick, 'playing');
 
+  await readEval(page, "applySkill('move');");
+  await page.waitForTimeout(930);
+  await readEval(page, "applySkill('magnet');");
+  await page.waitForTimeout(140);
+  result.states.lightstrike = await readEval(page, 'player.evolutions.lightstrike');
+  assert.equal(result.states.lightstrike, true);
+  screenshots.push(await screenshot(page, `${label}-05b-lightstrike.png`));
+
+  await readEval(page, 'gainExp(player.expNeed)');
+  await page.waitForTimeout(120);
+  result.states.levelupAfterEvolution = await readEval(page, 'state');
+  assert.equal(result.states.levelupAfterEvolution, 'levelup');
+  result.recommendationAfterEvolution = await readEval(page, 'levelRecommendationText()');
+  const expectedRecommendation = await readEval(page, "(() => { const pick = levelOptions.find(option => option.recommended) || levelOptions[0]; return '选择技能 · 推荐：' + (pick.hint ? pick.hint.name : pick.name); })()");
+  assert.equal(result.recommendationAfterEvolution, expectedRecommendation);
+  assert.notEqual(result.recommendationAfterEvolution, '选择技能 · 推荐：追光');
+  screenshots.push(await screenshot(page, `${label}-05c-recommendation-after-evolve.png`));
+  await tapRect(page, await readEval(page, 'levelCardRect(0)'));
+  assert.equal(await readEval(page, 'state'), 'playing');
+
   await readEval(page, 'jumpToStage(3); enemies=[]; enemyBullets=[]; player.hp=50; player.invincible=0; gameTime=30000-1;');
   await page.waitForTimeout(160);
   result.states.offer = await readEval(page, 'state');
@@ -149,6 +169,13 @@ async function runViewport(browser, width, height, label, screenshots) {
   assert.equal(result.states.boss, 9);
   screenshots.push(await screenshot(page, `${label}-07-boss.png`));
 
+  await readEval(page, 'finalBoss.hp=finalBoss.maxHp*0.5; finalBoss.speed=0; player.invincible=1e9;');
+  await page.waitForTimeout(900);
+  result.states.bossPhase = await readEval(page, 'finalBoss.phaseTwo');
+  assert.equal(result.states.bossPhase, true);
+  assert.equal(await readEval(page, 'finalBoss.warningPattern'), 'ring');
+  screenshots.push(await screenshot(page, `${label}-07b-boss-phase2.png`));
+
   await readEval(page, "finishRun('win','boss')");
   await page.waitForTimeout(140);
   result.states.win = await readEval(page, 'state');
@@ -164,7 +191,7 @@ async function runViewport(browser, width, height, label, screenshots) {
 
   assert.deepEqual(errors, []);
   const texts = await page.evaluate(() => window.__texts);
-  result.keyTexts = texts.filter(text => /弹幕生存|星辉|补给|推荐|绝境|分享|首领/.test(text)).slice(-18);
+  result.keyTexts = texts.filter(text => /弹幕生存|星辉|补给|推荐|绝境|分享|首领|二阶段|追光/.test(text)).slice(-24);
   await context.close();
   return result;
 }

@@ -55,7 +55,7 @@ function createGame(options = {}) {
       handleLevelUpChoice, handleOfferTouch, claimOffer, skipOffer, grantOffer, openOffer, closeOffer,
       resolvePendingStage, completeStage, advanceStage, enterStage, simulateStep, finishRun, winGame, endGame,
       saveBestScore, shareReport, toggleMute, pauseFromHide, resumeFromPause, onAppShow, setRunSeed,
-      handleAdClose, spawnFinalBoss, checkEvolutions, getMoveSpeed, getSpawnInterval, readBest,
+      handleAdClose, spawnFinalBoss, checkEvolutions, enterBossPhaseTwo, fireBossRing, getFireInterval, getMoveSpeed, getSpawnInterval, readBest,
       toggleWeakMotion, levelCardRect, offerRects, resultRects, muteRect, weakMotionRect, volumeRect,
       supportRect, shopRects, startButtonY, paymentMode, openShop, closeShop, handleShopTouch, buySupporter,
       CONFIG, STAGES, EVOLUTIONS, Sound, Ad, player, joystick, handlers, texts, storage, timers, SUPPORTER_KEY,
@@ -78,6 +78,7 @@ function createGame(options = {}) {
       get finalBoss() { return finalBoss; }, get events() { return events; },
       get lastEchoDamage() { return lastEchoDamage; }, get lastAuraRadius() { return lastAuraRadius; },
       get weakMotion() { return weakMotion; },
+      get recommendedEvolutionId() { return recommendedEvolutionId; },
       get supporterUnlocked() { return supporterUnlocked; },
       get paymentState() { return paymentState; },
       get paymentMessage() { return paymentMessage; },
@@ -166,7 +167,7 @@ test('T03a stage table is contiguous, totals 120s and only stages 3/6 offer supp
   assert.equal(game.STAGES[5].offerId, 'supply6');
   assert.equal(game.STAGES[8].pool.length, 0);
   assert.equal(game.STAGES[8].goal, 'boss');
-  assert.equal(game.STAGES[8].bossHp, 1800);
+  assert.equal(game.STAGES[8].bossHp, 1600);
   assert.deepEqual(game.STAGES.map(s => s.expert), [false, false, false, false, false, false, true, true, true]);
 });
 
@@ -243,7 +244,7 @@ test('T04 win stays terminal even with same-frame XP level-up; bonus and best ap
     game.startGame(7);
     game.jumpToStage(9);
     const boss = game.finalBoss;
-    assert.ok(boss && boss.kind === 'boss' && boss.maxHp === 1800);
+    assert.ok(boss && boss.kind === 'boss' && boss.maxHp === 1600);
     boss.hp = 1;
     game.score = 600;
     game.player.level = 13;
@@ -412,10 +413,9 @@ test('T07 level-ups resolve before offer; clock frozen during overlays; offer sh
 });
 
 // ===== 进化 =====
-test('T08 starRing unlocks once, every 4th aura tick expands radius to 135', () => {
+test('T08 starRing unlocks once, every 5th aura tick expands radius to 135', () => {
   const game = createGame();
   game.startGame(31);
-  game.applySkill('orbit');
   game.applySkill('orbit');
   assert.equal(game.player.evolutions.starRing, false);
   game.applySkill('aura');
@@ -426,11 +426,13 @@ test('T08 starRing unlocks once, every 4th aura tick expands radius to 135', () 
   game.player.auraTimer = 0;
   game.player.auraTicks = 0;
   game.advance(1000);
+  assert.equal(game.lastAuraRadius, 90);
+  game.advance(250);
   assert.equal(game.lastAuraRadius, 135);
   assert.equal(game.player.auraRadius, 135);
 });
 
-test('T08 echo adds a 30% base-damage area effect once on next hit after first pierce and does not recurse', () => {
+test('T08 echo adds a 35% base-damage area effect once on next hit after first pierce and does not recurse', () => {
   function runEcho(withEcho) {
     const game = createGame();
     game.startGame(33);
@@ -455,34 +457,60 @@ test('T08 echo adds a 30% base-damage area effect once on next hit after first p
   }
   const withEcho = runEcho(true);
   const withoutEcho = runEcho(false);
-  assert.equal(withEcho.lastEchoDamage, 20 * 0.3);
-  assert.equal(withEcho.enemies[2].hp, withoutEcho.enemies[2].hp - 6);
+  assert.equal(withEcho.lastEchoDamage, 20 * 0.35);
+  assert.equal(withEcho.enemies[2].hp, withoutEcho.enemies[2].hp - 7);
   assert.equal(withEcho.player.evolutions.echo, true);
 });
 
-test('T08 lightstrike speeds up 15% for 3s every 5 gems; refresh does not stack', () => {
+test('T08 lightstrike keeps +15% attack/move speed and pulse adds +10% for 3s', () => {
   const game = createGame();
   game.startGame(34);
   game.player.invincible = 1e9;
+  game.player.fireInterval = 700;
   game.applySkill('move');
-  game.applySkill('magnet');
+  assert.equal(game.player.evolutions.lightstrike, false);
+  assert.ok(Math.abs(game.getMoveSpeed() - 218) < 1e-9);
+  assert.equal(game.getFireInterval(), 700);
   game.applySkill('magnet');
   assert.equal(game.player.evolutions.lightstrike, true);
   assert.equal(game.player.speed, 218);
-  for (let i = 0; i < 5; i++) {
+  assert.ok(Math.abs(game.getMoveSpeed() - 218 * 1.15) < 1e-9);
+  assert.ok(Math.abs(game.getFireInterval() - 700 * 0.85) < 1e-9);
+  game.enemies = [{ x: game.player.x + 60, y: game.player.y, hp: 200, maxHp: 200, speed: 0, damage: 0, radius: 12, kind: 'normal', exp: 0, shootTimer: 0, hitFlash: 0 }];
+  for (let i = 0; i < 4; i++) {
     game.expGems = [{ x: game.player.x, y: game.player.y, value: 1 }];
     game.updateOnce(STEP);
   }
   assert.ok(game.player.speedBuffTimer > 2900 && game.player.speedBuffTimer <= 3000);
-  assert.ok(Math.abs(game.getMoveSpeed() - 218 * 1.15) < 1e-9);
+  assert.ok(Math.abs(game.getMoveSpeed() - 218 * 1.15 * 1.1) < 1e-9);
+  assert.ok(Math.abs(game.getFireInterval() - 700 * 0.85 * 0.9) < 1e-9);
+  assert.equal(game.enemies[0].hp, 85, 'pulse deals 70 + 2.25x current bullet damage in radius 140');
+  assert.ok(game.events.some(event => event.type === 'evolve' || event.type === 'evolution'));
   game.advance(1000);
   assert.ok(game.player.speedBuffTimer > 1900 && game.player.speedBuffTimer <= 2000.01);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     game.expGems = [{ x: game.player.x, y: game.player.y, value: 1 }];
     game.updateOnce(STEP);
   }
   assert.ok(game.player.speedBuffTimer > 2900 && game.player.speedBuffTimer <= 3000, 'refresh should reset to 3s not stack');
-  assert.ok(Math.abs(game.getMoveSpeed() - 218 * 1.15) < 1e-9);
+  assert.ok(Math.abs(game.getMoveSpeed() - 218 * 1.15 * 1.1) < 1e-9);
+  game.advance(4000);
+  assert.equal(game.player.speedBuffTimer, 0);
+  assert.ok(Math.abs(game.getMoveSpeed() - 218 * 1.15) < 1e-9, 'permanent bonus stays after pulse expires');
+  assert.ok(Math.abs(game.getFireInterval() - 700 * 0.85) < 1e-9, 'permanent attack speed stays after pulse expires');
+});
+
+test('opening upgrade needs two gems; later thresholds retain the original curve', () => {
+  const game = createGame();
+  game.startGame(35);
+  assert.equal(game.player.expNeed, 10);
+  game.gainExp(5);
+  assert.equal(game.player.level, 1);
+  assert.equal(game.state, 'playing');
+  game.gainExp(5);
+  assert.equal(game.player.level, 2);
+  assert.equal(game.player.expNeed, 20);
+  assert.equal(game.state, 'levelup');
 });
 
 // ===== 补给与视频 =====
@@ -1100,6 +1128,36 @@ test('final boss telegraphs attack for 0.8s before firing; elite warnings at lea
   assert.equal(game8.enemies.filter(e => e.kind === 'elite').length, 2);
 });
 
+test('boss enters phase two at half health once and opens with a readable, gap-equipped ring volley', () => {
+  const game = createGame();
+  game.startGame(173);
+  game.jumpToStage(9);
+  const boss = game.finalBoss;
+  boss.speed = 0;
+  boss.hp = boss.maxHp * 0.5;
+  game.player.invincible = 1e9;
+  game.player.fireInterval = 1e9;
+  game.advance(700);
+  assert.equal(boss.phaseTwo, true);
+  assert.equal(game.events.filter(event => event.type === 'boss_phase').length, 1);
+  assert.equal(boss.warningPattern, 'ring');
+  assert.ok(boss.warningRemaining > 0);
+  assert.equal(game.banner.placement, 'bottom');
+  game.advance(800);
+  const ringBullets = game.enemyBullets.filter(bullet => bullet.kind === 'ring');
+  assert.equal(ringBullets.length, 8, 'the wider safe lanes leave eight readable outbound bullets');
+  assert.ok(ringBullets.every(bullet => bullet.damage === 6));
+  assert.ok(game.bossWarnings.some(warning => warning.pattern === 'ring' && warning.durationMs >= 800 - 0.01 && warning.durationMs <= 820));
+  game.texts.length = 0;
+  game.drawOnce();
+  assert.ok(game.texts.some(item => item.text === '首领 II'));
+  assert.ok(game.texts.some(item => item.text.includes('首领Ⅱ HP')));
+  const phaseTitle = game.texts.find(item => item.text === '首领 · 二阶段');
+  assert.ok(phaseTitle && phaseTitle.y > game.windowSize.height * 0.75, 'phase banner stays below the warning area');
+  assert.ok(phaseTitle.y < game.windowSize.height - 30, 'phase banner stays visible');
+  assert.equal(game.events.filter(event => event.type === 'boss_phase').length, 1);
+});
+
 test('active joystick survives stage transitions, supply offers and level-up choices', () => {
   const game = createGame();
   game.startGame(181);
@@ -1218,15 +1276,15 @@ test('echo evolution fires once per bullet even with multiple piercing hits', ()
   game.bullets = [{ x: 195, y: 640, vx: 0, vy: -600, damage: 20, life: 2, pierceLeft: 2, echoPending: false, echoUsed: false, explode: false, crit: false, hitIds: new Set() }];
   game.advance(500);
   assert.equal(enemies[0].hp, 180);
-  assert.equal(enemies[1].hp, 174, 'echo should trigger on the first hit after the first pierce');
+  assert.equal(enemies[1].hp, 173, 'echo should trigger on the first hit after the first pierce');
   assert.equal(enemies[2].hp, 180, 'echo must not trigger again after a later pierce');
 });
 
 test('evolution hints and recommendations evaluate the offered pick', () => {
   const cases = [
-    { setup: ['orbit', 'aura'], needed: 'orbit', ev: 'starRing' },
+    { setup: ['aura'], needed: 'orbit', ev: 'starRing' },
     { setup: ['pierce'], needed: 'explode', ev: 'echo' },
-    { setup: ['move', 'magnet'], needed: 'magnet', ev: 'lightstrike' }
+    { setup: ['move'], needed: 'magnet', ev: 'lightstrike' }
   ];
   for (const item of cases) {
     let verified = false;
@@ -1250,6 +1308,56 @@ test('evolution hints and recommendations evaluate the offered pick', () => {
     }
     assert.ok(verified, 'could not find an offer for ' + item.ev);
   }
+});
+
+test('each run rotates one recommended evolution and guides the first card toward it', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 3; seed++) {
+    const game = createGame();
+    game.startGame(seed);
+    const focus = game.EVOLUTIONS.find(ev => ev.id === game.recommendedEvolutionId);
+    assert.ok(focus);
+    seen.add(focus.id);
+    assert.equal(game.player.evolutions[focus.id], false);
+    game.gainExp(game.player.expNeed);
+    assert.equal(game.state, 'levelup');
+    assert.ok(game.levelOptions.some(option => focus.skills.some(pair => pair[0] === option.id)), 'focused evolution should be present in the first offer');
+    const first = game.levelOptions.find(option => option.recommended);
+    assert.equal(first.hint.id, focus.id);
+    assert.ok(focus.skills.some(pair => pair[0] === first.id));
+    game.texts.length = 0;
+    game.drawOnce();
+    assert.ok(game.texts.some(item => item.text.includes(`推荐：${focus.name}`)));
+    tapRect(game, game.levelCardRect(game.levelOptions.indexOf(first)));
+    assert.equal(game.player.evolutions[focus.id], false);
+    game.gainExp(game.player.expNeed);
+    assert.equal(game.state, 'levelup');
+    const partner = game.levelOptions.find(option => option.recommended);
+    assert.equal(partner.hint.ready, true);
+    assert.equal(partner.hint.id, focus.id);
+    assert.notEqual(partner.id, first.id);
+    tapRect(game, game.levelCardRect(game.levelOptions.indexOf(partner)));
+    assert.equal(game.player.evolutions[focus.id], true);
+  }
+  assert.deepEqual([...seen].sort(), ['echo', 'lightstrike', 'starRing']);
+});
+
+test('upgrade title follows the actually recommended card after the opening route completes', () => {
+  const game = createGame();
+  game.startGame(1);
+  const focus = game.EVOLUTIONS.find(ev => ev.id === game.recommendedEvolutionId);
+  for (const [skillId] of focus.skills) game.applySkill(skillId);
+  assert.equal(game.player.evolutions[focus.id], true);
+  game.gainExp(game.player.expNeed);
+  assert.equal(game.state, 'levelup');
+  const recommended = game.levelOptions.find(option => option.recommended);
+  assert.ok(recommended);
+  game.texts.length = 0;
+  game.drawOnce();
+  const header = game.texts.find(item => String(item.text).startsWith('选择技能 · 推荐：'));
+  const expectedName = recommended.hint ? recommended.hint.name : recommended.name;
+  assert.equal(header.text, `选择技能 · 推荐：${expectedName}`);
+  assert.notEqual(header.text, `选择技能 · 推荐：${focus.name}`);
 });
 
 test('stale close callback cannot complete a later loading video request', async () => {
@@ -1367,7 +1475,7 @@ test('audio uses normal, expert and boss modes with new feedback cues', () => {
   assert.equal(game.Sound.bgmMode, 'boss');
   game.jumpToStage(1);
   assert.equal(game.Sound.bgmMode, 'normal');
-  for (const cue of ['combo', 'reward', 'stage', 'lowhp', 'evolve']) {
+  for (const cue of ['combo', 'reward', 'stage', 'lowhp', 'evolve', 'lightstrike', 'enrage']) {
     assert.doesNotThrow(() => game.Sound.play(cue));
   }
 });
@@ -1378,18 +1486,23 @@ test('banners mark stages, evolutions, combo milestones and low-health danger', 
   assert.ok(game.banner && game.banner.title.includes('第1关'));
   assert.ok(game.banner.subtitle.includes('走位'));
   game.applySkill('orbit');
-  game.applySkill('orbit');
   game.applySkill('aura');
   assert.equal(game.player.evolutions.starRing, true);
   assert.ok(game.banner.title.includes('进化'));
   assert.ok(game.banner.title.includes('星环'));
   assert.ok(game.banner.subtitle.includes('光环'));
+  game.combo = 4;
+  game.enemies.push({ x: 80, y: 80, hp: 1, maxHp: 1, speed: 0, damage: 0, radius: 12, kind: 'normal', exp: 0, color: '#ef5350' });
+  game.killEnemy(game.enemies[0]);
+  assert.equal(game.combo, 5);
+  assert.ok(game.banner.title.includes('5 连击'));
+  assert.ok(game.events.some(event => event.type === 'combo_milestone' && event.milestone === 5 && event.tier === 1));
   game.combo = 9;
   game.enemies.push({ x: 80, y: 80, hp: 1, maxHp: 1, speed: 0, damage: 0, radius: 12, kind: 'normal', exp: 0, color: '#ef5350' });
   game.killEnemy(game.enemies[0]);
   assert.equal(game.combo, 10);
   assert.ok(game.banner.title.includes('10 连击'));
-  assert.ok(game.events.some(event => event.type === 'combo_milestone' && event.tier === 1));
+  assert.ok(game.events.some(event => event.type === 'combo_milestone' && event.milestone === 10 && event.tier === 2));
   game.player.hp = 30;
   game.player.invincible = 0;
   game.damagePlayer(10);
@@ -1447,7 +1560,7 @@ test('start screen, supply card metadata and reward feedback are complete on sma
   assert.equal(game.state, 'offer');
   assert.equal(game.activeOffer.icon, '💊');
   assert.ok(game.activeOffer.badge.includes('第 3 关末'));
-  assert.ok(game.activeOffer.footer.includes('跳过不影响通关'));
+  assert.ok(game.activeOffer.footer.includes('不领取则无补给增益'));
   const rects = game.offerRects();
   assert.ok(rects.card.y >= 0 && rects.card.y + rects.card.h <= 568);
   assert.ok(rects.claim.y >= rects.card.y + 220, 'message must not overlap the claim button');
@@ -1455,7 +1568,7 @@ test('start screen, supply card metadata and reward feedback are complete on sma
   game.texts.length = 0;
   game.drawOnce();
   assert.ok(game.texts.some(item => item.text.includes('第 3 关末')));
-  assert.ok(game.texts.some(item => item.text.includes('跳过不影响通关')));
+  assert.ok(game.texts.some(item => item.text.includes('不领取则无补给增益')));
   tapRect(game, rects.claim);
   assert.equal(game.stageId, 4);
   assert.ok(game.texts.some(item => item.text.includes('补给')));
@@ -1474,7 +1587,7 @@ test('renderer draws every enemy archetype, player trail and low-health overlay 
     typeName, exp: 0, shootTimer: 0, hitFlash: 0
   }));
   game.enemies.push({ x: 120, y: 320, hp: 100, maxHp: 200, speed: 0, damage: 1, radius: 17, color: '#ffb300', kind: 'elite', exp: 0, shootTimer: 0, hitFlash: 0 });
-  game.enemies.push({ x: 220, y: 320, hp: 900, maxHp: 1800, speed: 0, damage: 1, radius: 34, color: '#c62828', kind: 'boss', isFinalBoss: true, exp: 0, warningRemaining: 100, hitFlash: 0 });
+  game.enemies.push({ x: 220, y: 320, hp: 901, maxHp: 1800, speed: 0, damage: 1, radius: 34, color: '#c62828', kind: 'boss', isFinalBoss: true, exp: 0, warningRemaining: 100, hitFlash: 0 });
   game.advance(100);
   game.texts.length = 0;
   assert.doesNotThrow(() => game.drawOnce());

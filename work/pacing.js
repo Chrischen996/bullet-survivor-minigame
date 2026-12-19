@@ -10,9 +10,17 @@ for (const arg of process.argv.slice(2)) {
 const policyName = args.policy || 'first';
 const runCount = Number(args.runs) || 100;
 const skipOffers = args.skip === '1';
+const routeOverride = ['starRing', 'echo', 'lightstrike'].includes(args.route) ? args.route : '';
 const viewportWidth = Number(args.width) || 390;
 const viewportHeight = Number(args.height) || 844;
 const viewportScale = Math.max(viewportWidth, viewportHeight) / 844;
+const evolutionRotationExpression = 'recommendedEvolutionId = EVOLUTIONS[runSeed % EVOLUTIONS.length].id;';
+if (routeOverride && !source.includes(evolutionRotationExpression)) {
+  throw new Error('evolution rotation expression not found for --route override');
+}
+const simulationSource = routeOverride
+  ? source.replace(evolutionRotationExpression, `recommendedEvolutionId = '${routeOverride}';`)
+  : source;
 
 const PRIORITY = ['aura', 'maxhp', 'damage', 'orbit', 'explode', 'speed', 'pierce', 'crit', 'multishot', 'magnet', 'move', 'heal'];
 const POLICIES = {
@@ -42,7 +50,7 @@ function simulate(seed) {
     getStorageSync: () => 0,
     setStorageSync: noop
   };
-  const game = new Function('wx', 'requestAnimationFrame', 'setTimeout', source + `
+  const game = new Function('wx', 'requestAnimationFrame', 'setTimeout', simulationSource + `
     return {
       startGame, update, get state() { return state; }, get stageId() { return stageId; },
       get gameTime() { return gameTime; }, get player() { return player; }, get enemies() { return enemies; },
@@ -56,10 +64,16 @@ function simulate(seed) {
   let firstEnemy = null;
   let firstKill = null;
   let firstSkill = null;
+  let killsAtFirstSkill = null;
+  let gemsAtFirstSkill = null;
   let frame = 0;
   while (game.state !== 'win' && game.state !== 'gameover' && game.gameTime < 120000 + 1000 && frame < 20000) {
     if (game.state === 'levelup') {
-      if (firstSkill === null) firstSkill = game.gameTime;
+      if (firstSkill === null) {
+        firstSkill = game.gameTime;
+        killsAtFirstSkill = game.kills;
+        gemsAtFirstSkill = game.player.gemsPicked;
+      }
       const options = game.levelOptions;
       const index = Math.max(0, Math.min(options.length - 1, chooseCard(options, game.player)));
       const rect = game.levelCardRect(index);
@@ -101,7 +115,13 @@ function simulate(seed) {
     firstEnemy,
     firstKill,
     firstSkill,
-    level: game.player.level
+    killsAtFirstSkill,
+    gemsAtFirstSkill,
+    level: game.player.level,
+    maxCombo: report ? report.maxCombo : 0,
+    evolutions: report ? report.evolutions : [],
+    firstEvolutionMs: events.find(event => event.type === 'evolution')?.elapsedMs ?? null,
+    bossPhaseReached: events.some(event => event.type === 'boss_phase')
   };
 }
 
@@ -117,8 +137,21 @@ for (let stage = 1; stage <= 9; stage++) stageReach[stage] = results.filter(resu
 const wins = results.filter(result => result.state === 'win').length;
 const reachedExpert = results.filter(result => result.stage >= 7).length;
 const reachedBoss = results.filter(result => result.bossReached).length;
+const evolutionCounts = Object.fromEntries([0, 1, 2, 3].map(count => [
+  count,
+  results.filter(result => result.evolutions.length === count).length
+]));
+const evolutionRuns = Object.fromEntries(['starRing', 'echo', 'lightstrike'].map(id => [
+  id,
+  results.filter(result => result.evolutions.includes(id)).length
+]));
+const comboRuns = Object.fromEntries([5, 10, 15, 25, 30].map(milestone => [
+  milestone,
+  results.filter(result => result.maxCombo >= milestone).length
+]));
 const summary = {
   policy: policyName,
+  route: routeOverride || 'rotate',
   offers: skipOffers ? 'skip' : 'claim',
   viewport: { width: viewportWidth, height: viewportHeight, scale: Number(viewportScale.toFixed(4)) },
   runs: results.length,
@@ -129,14 +162,23 @@ const summary = {
   firstKillWithin5s: results.filter(result => result.firstKill !== null && result.firstKill <= 5000).length,
   firstUpgradeCount: results.filter(result => result.firstSkill !== null).length,
   medianFirstUpgradeMs: median('firstSkill'),
+  firstUpgradeWithin10s: results.filter(result => result.firstSkill !== null && result.firstSkill <= 10000).length,
   firstUpgradeWithin15s: results.filter(result => result.firstSkill !== null && result.firstSkill <= 15000).length,
+  medianKillsAtFirstUpgrade: median('killsAtFirstSkill'),
+  medianGemsAtFirstUpgrade: median('gemsAtFirstSkill'),
   stageReach,
   expertReachCount: reachedExpert,
   bossReachCount: reachedBoss,
+  bossPhaseReachedCount: results.filter(result => result.bossPhaseReached).length,
   wins,
   expertClearRate: reachedExpert ? Number((wins / reachedExpert).toFixed(4)) : null,
   bossClearRate: reachedBoss ? Number((wins / reachedBoss).toFixed(4)) : null,
   globalClearRate: Number((wins / results.length).toFixed(4)),
+  evolutionRuns,
+  evolutionCounts,
+  anyEvolutionRate: Number((results.filter(result => result.evolutions.length > 0).length / results.length).toFixed(4)),
+  medianFirstEvolutionMs: median('firstEvolutionMs'),
+  comboRuns,
   endedHp: results.filter(result => result.state === 'gameover' && result.reason === 'hp').length,
   endedTimeout: results.filter(result => result.state === 'gameover' && result.reason === 'timeout').length
 };

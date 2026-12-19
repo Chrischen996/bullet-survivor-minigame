@@ -153,7 +153,7 @@ const Sound = {
     this.init();
     if (!this.ctx) return;
     const now = Date.now();
-    const throttle = { shoot: 60, hit: 40, enemyDie: 50, exp: 60, crit: 60 };
+    const throttle = { shoot: 60, hit: 40, enemyDie: 50, exp: 60, crit: 60, lightstrike: 180 };
     if (throttle[name] && now - (this.lastPlay[name] || 0) < throttle[name]) return;
     this.lastPlay[name] = now;
 
@@ -209,6 +209,11 @@ const Sound = {
         this.later(() => this.tone(349.23, 0.09, 'square', 0.26), 135);
         this.later(() => this.tone(329.63, 0.11, 'square', 0.24), 270);
         break;
+      case 'enrage':
+        this.tone(130.81, 0.34, 'sawtooth', 0.46, 65.41);
+        this.later(() => this.tone(196, 0.26, 'square', 0.34, 146.83), 150);
+        this.later(() => this.noise(0.3, 0.3, 'sfx', 1800), 210);
+        break;
       case 'evolve':
         this.tone(523.25, 0.1, 'triangle', 0.46);
         this.tone(659.25, 0.1, 'triangle', 0.42);
@@ -217,6 +222,11 @@ const Sound = {
         this.later(() => this.tone(1318.51, 0.22, 'triangle', 0.5), 255);
         this.later(() => this.tone(1567.98, 0.38, 'sine', 0.44), 350);
         this.later(() => this.noise(0.28, 0.2, 'sfx', 6200), 260);
+        break;
+      case 'lightstrike':
+        this.tone(880, 0.08, 'triangle', 0.28, 1318.51);
+        this.later(() => this.tone(1318.51, 0.14, 'sine', 0.24, 1760), 48);
+        this.later(() => this.noise(0.12, 0.12, 'sfx', 5200), 55);
         break;
       case 'offer':    this.tone(659.25, 0.1, 'sine', 0.36, 880); this.later(() => this.tone(987.77, 0.14, 'triangle', 0.3), 95); break;
       case 'explode':  this.noise(0.34, 0.62, 'sfx', 900); this.tone(86, 0.3, 'sawtooth', 0.46, 32); break;
@@ -330,12 +340,12 @@ let audioUnlocked = false;
 
 // ===== 游戏配置与关卡表 =====
 const CONFIG = {
-  version: '2.1-120s',
+  version: '2.3-120s',
   player: { speed: 200, radius: 14, hp: 120, color: '#4fc3f7' },
   bullet: { speed: 380, radius: 5, damage: 20, color: '#fff176' },
   enemy: { speed: 55, radius: 12, hp: 40, color: '#ef5350', spawnInterval: 850 },
   weapon: { baseInterval: 700, baseCount: 1 },
-  levelUp: { baseExp: 15, expGrowth: 1.35 },
+  levelUp: { baseExp: 15, expGrowth: 1.35, firstExp: 10 },
   ads: { unitId: '' },
   payments: {
     enabled: false,
@@ -379,7 +389,7 @@ const STAGES = [
   { id: 6, name: '精英', tagline: '精英登场 · 关末可领高手补给', startMs: 56000, endMs: 70000, pool: ALL_ENEMY_TYPES.slice(), intervalMs: 750, limit: 16, eliteCount: 1, eliteHp: 160, goal: 'survive', offerId: 'supply6', expert: false },
   { id: 7, name: '疾风', tagline: '高手关 1/3 · 速度与节奏', startMs: 70000, endMs: 85000, pool: ALL_ENEMY_TYPES.slice(), intervalMs: 700, limit: 16, eliteCount: 1, eliteHp: 200, goal: 'survive', offerId: null, expert: true },
   { id: 8, name: '双煞', tagline: '高手关 2/3 · 双精英错峰来袭', startMs: 85000, endMs: 100000, pool: ALL_ENEMY_TYPES.slice(), intervalMs: 650, limit: 18, eliteCount: 2, eliteHp: 220, goal: 'survive', offerId: null, expert: true },
-  { id: 9, name: '终局首领', tagline: '高手关 3/3 · 120 秒内击败首领', startMs: 100000, endMs: 120000, pool: [], intervalMs: 0, limit: 0, eliteCount: 0, eliteHp: 0, goal: 'boss', offerId: null, expert: true, bossHp: 1800 }
+  { id: 9, name: '终局首领', tagline: '高手关 3/3 · 120 秒内击败首领', startMs: 100000, endMs: 120000, pool: [], intervalMs: 0, limit: 0, eliteCount: 0, eliteHp: 0, goal: 'boss', offerId: null, expert: true, bossHp: 1600 }
 ];
 
 (function validateStages() {
@@ -399,10 +409,28 @@ const STAGES = [
 })();
 
 const EVOLUTIONS = [
-  { id: 'starRing', name: '星环', desc: '每第4次光环结算半径扩至135', skills: [['orbit', 2], ['aura', 1]] },
-  { id: 'echo', name: '回响', desc: '首次穿透后下一次命中追加30%范围伤害', skills: [['pierce', 1], ['explode', 1]] },
-  { id: 'lightstrike', name: '追光', desc: '每拾取5颗宝石加速15%，持续3秒', skills: [['move', 1], ['magnet', 2]] }
+  { id: 'starRing', name: '星环', desc: '每第5次光环结算半径扩至135', skills: [['orbit', 1], ['aura', 1]] },
+  { id: 'echo', name: '回响', desc: '首次穿透后下一次命中追加35%范围伤害', skills: [['pierce', 1], ['explode', 1]] },
+  { id: 'lightstrike', name: '追光', desc: '常驻攻移速+15%，每4宝石脉冲再+10%', skills: [['move', 1], ['magnet', 1]] }
 ];
+const LIGHTSTRIKE = {
+  gemInterval: 4,
+  radius: 140,
+  baseDamage: 70,
+  damageMultiplier: 2.25,
+  boostMs: 3000,
+  permanentAttackInterval: 0.85,
+  permanentMoveSpeed: 1.15,
+  pulseAttackInterval: 0.9,
+  pulseMoveSpeed: 1.1
+};
+const COMBO_MILESTONES = [
+  { at: 5, tier: 1, text: '手感火热 · 冲！' },
+  { at: 10, tier: 2, text: '势不可挡 · 继续压！' },
+  { at: 15, tier: 3, text: '弹幕无双 · 首领慌了' },
+  { at: 25, tier: 4, text: '连击如潮 · 要出片！' }
+];
+const COMBO_WINDOW_MS = 3000;
 const SKILL_VALUE = {
   aura: 5, maxhp: 4.6, damage: 4.4, orbit: 4.1, explode: 3.8, speed: 3.4,
   pierce: 3.1, crit: 2.8, multishot: 2.6, magnet: 2.2, move: 2, heal: 1.5
@@ -448,6 +476,7 @@ let eventSeq = 0;
 let events = [];
 let firstMoveEmitted = false;
 
+let recommendedEvolutionId = '';
 let stageIndex = 0;
 let stageId = 1;
 let pendingStageAdvance = false;
@@ -510,7 +539,7 @@ const player = {
   x: W / 2, y: H / 2,
   hp: CONFIG.player.hp, maxHp: CONFIG.player.hp,
   speed: CONFIG.player.speed,
-  exp: 0, expNeed: CONFIG.levelUp.baseExp, level: 1,
+  exp: 0, expNeed: CONFIG.levelUp.firstExp, level: 1,
   damage: CONFIG.bullet.damage,
   fireInterval: CONFIG.weapon.baseInterval,
   bulletCount: CONFIG.weapon.baseCount,
@@ -612,9 +641,16 @@ function addRing(x, y, maxR, color, life) {
   rings.push({ x, y, r: 4, maxR, color, life, decay: life });
 }
 
-function showBanner(title, subtitle, color, life) {
+function showBanner(title, subtitle, color, life, placement) {
   const duration = life || 2;
-  banner = { title, subtitle: subtitle || '', color: color || '#ffd54f', life: duration, decay: duration };
+  banner = {
+    title,
+    subtitle: subtitle || '',
+    color: color || '#ffd54f',
+    life: duration,
+    decay: duration,
+    placement: placement || 'top'
+  };
 }
 
 function rewardNoticeFor(offerId) {
@@ -1028,7 +1064,7 @@ function resetPlayer() {
     x: W / 2, y: H / 2,
     hp: CONFIG.player.hp, maxHp: CONFIG.player.hp,
     speed: CONFIG.player.speed,
-    exp: 0, expNeed: CONFIG.levelUp.baseExp, level: 1,
+    exp: 0, expNeed: CONFIG.levelUp.firstExp, level: 1,
     damage: CONFIG.bullet.damage,
     fireInterval: CONFIG.weapon.baseInterval,
     bulletCount: CONFIG.weapon.baseCount,
@@ -1064,6 +1100,7 @@ function startGame(seedInput) {
   if (seedInput && typeof seedInput === 'object' && seedInput.seed !== undefined) seed = seedInput.seed;
   if (seed === undefined || seed === null || seed === '') seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   setRunSeed(seed);
+  recommendedEvolutionId = EVOLUTIONS[runSeed % EVOLUTIONS.length].id;
   runStartedAt = Date.now();
   eventSeq = 0;
   events = [];
@@ -1236,6 +1273,10 @@ function spawnFinalBoss() {
     attackTimer: 800,
     warningRemaining: 0,
     warningStartedAt: -1,
+    warningPattern: 'fan',
+    warningAngle: 0,
+    attackSequence: 0,
+    phaseTwo: false,
     hitFlash: 0
   };
   enemies.push(finalBoss);
@@ -1343,20 +1384,59 @@ function skillName(id) {
 }
 
 function evolutionHintFor(skillId) {
-  let fallback = null;
+  let best = null;
   for (const ev of EVOLUTIONS) {
     if (player.evolutions[ev.id]) continue;
     if (!ev.skills.some(pair => pair[0] === skillId)) continue;
-    const missing = ev.skills.filter(pair => ((player.skillLevels[pair[0]] || 0) + (pair[0] === skillId ? 1 : 0)) < pair[1]);
-    if (!missing.length) return { id: ev.id, ready: true, missingCount: 0, text: `可进化：${ev.name}` };
-    if (!fallback) fallback = {
+    const total = ev.skills.reduce((sum, pair) => sum + pair[1], 0);
+    const before = ev.skills.reduce((sum, pair) => sum + Math.min(pair[1], player.skillLevels[pair[0]] || 0), 0);
+    const preview = Object.assign({}, player.skillLevels);
+    preview[skillId] = (preview[skillId] || 0) + 1;
+    const after = ev.skills.reduce((sum, pair) => sum + Math.min(pair[1], preview[pair[0]] || 0), 0);
+    const missing = ev.skills.filter(pair => (preview[pair[0]] || 0) < pair[1]);
+    if (!missing.length) {
+      return {
+        id: ev.id, name: ev.name, ready: true, active: true, missingCount: 0,
+        progressBefore: before, progressAfter: total, total, text: `可进化：${ev.name}`
+      };
+    }
+    const candidate = {
       id: ev.id,
+      name: ev.name,
       ready: false,
+      active: before > 0,
       missingCount: missing.length,
+      progressBefore: before,
+      progressAfter: after,
+      total,
       text: `${ev.name}：还需${missing.map(pair => `${skillName(pair[0])}Lv${pair[1]}`).join('、')}`
     };
+    if (!best || candidate.progressAfter > best.progressAfter || (candidate.progressAfter === best.progressAfter && candidate.missingCount < best.missingCount)) {
+      best = candidate;
+    }
   }
-  return fallback;
+  return best;
+}
+
+function evolutionRecommendationBonus(hint) {
+  if (!hint) return 0;
+  if (hint.ready) return 100;
+  return hint.id === recommendedEvolutionId ? 4.2 : 0.25;
+}
+
+function evolutionFocusSkills() {
+  const focus = EVOLUTIONS.find(ev => ev.id === recommendedEvolutionId);
+  if (!focus || player.evolutions[focus.id]) return [];
+  const active = focus.skills.some(pair => (player.skillLevels[pair[0]] || 0) > 0);
+  const relevant = active
+    ? focus.skills.filter(pair => (player.skillLevels[pair[0]] || 0) < pair[1])
+    : focus.skills;
+  return relevant.map(pair => pair[0]);
+}
+
+function skillOfferWeight(skill) {
+  const base = skill.weight || 1;
+  return evolutionFocusSkills().includes(skill.id) ? base * 3.5 : base;
 }
 
 function checkEvolutions() {
@@ -1371,6 +1451,12 @@ function checkEvolutions() {
       emit('evolution', { id: ev.id, name: ev.name });
     }
   }
+}
+
+function levelRecommendationText() {
+  const recommended = levelOptions.find(option => option.recommended) || levelOptions[0];
+  if (!recommended) return '选择技能 · 自由构筑';
+  return `选择技能 · 推荐：${recommended.hint ? recommended.hint.name : recommended.name}`;
 }
 
 function beginLevelUp() {
@@ -1389,8 +1475,15 @@ function beginLevelUp() {
     return;
   }
   const options = [];
+  const focusSkillIds = evolutionFocusSkills();
   for (let i = 0; i < 3 && pool.length; i++) {
-    const picked = pickWeighted(pool);
+    const focusPool = i === 0 ? pool.filter(skill => focusSkillIds.includes(skill.id)) : [];
+    const picked = focusPool.length
+      ? pickWeighted(focusPool)
+      : pickWeighted(pool.map(skill => ({
+        skill,
+        weight: skillOfferWeight(skill)
+      }))).skill;
     const option = Object.assign({}, picked, { hint: evolutionHintFor(picked.id), recommended: false });
     options.push(option);
     pool.splice(pool.indexOf(picked), 1);
@@ -1403,10 +1496,7 @@ function beginLevelUp() {
       let value = SKILL_VALUE[opt.id] || 0;
       if (opt.id === 'heal' && player.hp <= player.maxHp * 0.4) value += 50;
       value += Math.min(currentLevel, 5) * 0.15;
-      if (opt.hint) {
-        if (opt.hint.ready) value += 100;
-        else value += 0.25;
-      }
+      value += evolutionRecommendationBonus(opt.hint);
       if (value > bestValue) { bestValue = value; best = index; }
     });
     options[best].recommended = true;
@@ -1491,15 +1581,14 @@ function killEnemy(e) {
   kills++;
   combo++;
   if (combo > maxCombo) maxCombo = combo;
-  comboTimer = 2500;
-  const comboMilestone = Math.floor(combo / 10);
-  if (comboMilestone > highestComboTier) {
-    highestComboTier = comboMilestone;
-    const comboLines = ['', '手感火热 · 冲！', '势不可挡 · 继续压！', '弹幕无双 · 首领慌了', '连击如潮 · 要出片！'];
-    showBanner(`${combo} 连击`, comboLines[Math.min(comboMilestone, comboLines.length - 1)], comboMilestone >= 3 ? '#ff8a65' : '#ffd54f', 1.5);
-    Sound.play('combo', comboMilestone);
-    Sound.setIntensity(Math.max(Sound.intensity, Math.min(3, comboMilestone)));
-    emit('combo_milestone', { combo, tier: comboMilestone });
+  comboTimer = COMBO_WINDOW_MS;
+  while (highestComboTier < COMBO_MILESTONES.length && combo >= COMBO_MILESTONES[highestComboTier].at) {
+    const milestone = COMBO_MILESTONES[highestComboTier];
+    highestComboTier++;
+    showBanner(`${milestone.at} 连击`, milestone.text, milestone.tier >= 3 ? '#ff8a65' : '#ffd54f', 1.5);
+    Sound.play('combo', milestone.tier);
+    Sound.setIntensity(Math.max(Sound.intensity, Math.min(3, milestone.tier)));
+    emit('combo_milestone', { combo, milestone: milestone.at, tier: milestone.tier });
   }
   if (kills === 1) emit('first_kill', { stage: stageId, kind: e.kind });
   const mult = 1 + Math.floor(combo / 10) * 0.5;
@@ -1643,7 +1732,7 @@ function openOffer(offerId) {
     desc,
     icon,
     badge,
-    footer: '不强制观看 · 跳过不影响通关',
+    footer: '可直接跳过 · 不领取则无补给增益',
     message: '',
     busy: false,
     claimLabel: mode === 'video' ? '看视频领取' : '免费领取',
@@ -1971,10 +2060,56 @@ function fireBossVolley(e) {
     enemyBullets.push({
       x: e.x, y: e.y,
       vx: Math.cos(spreadA) * 200 * WORLD_SCALE, vy: Math.sin(spreadA) * 200 * WORLD_SCALE,
-      radius: 5 * WORLD_SCALE, damage: e.damage, life: 4
+      radius: 5 * WORLD_SCALE, damage: e.damage, life: 4, kind: 'fan'
     });
   }
   addRing(e.x, e.y, 90 * WORLD_SCALE, '#ff5252', 0.35);
+}
+
+function isBossRingGap(index) {
+  return index <= 3 || (index >= 8 && index <= 11);
+}
+
+function fireBossRing(e, baseAngle) {
+  const count = 16;
+  for (let k = 0; k < count; k++) {
+    if (isBossRingGap(k)) continue;
+    const angle = baseAngle + k * Math.PI * 2 / count;
+    enemyBullets.push({
+      x: e.x, y: e.y,
+      vx: Math.cos(angle) * 140 * WORLD_SCALE, vy: Math.sin(angle) * 140 * WORLD_SCALE,
+      radius: 5 * WORLD_SCALE, damage: 6, life: 4, kind: 'ring'
+    });
+  }
+  addRing(e.x, e.y, 165 * WORLD_SCALE, '#ffab40', 0.45);
+}
+
+function enterBossPhaseTwo(e) {
+  if (e.phaseTwo) return;
+  e.phaseTwo = true;
+  e.color = '#ff7043';
+  e.attackSequence = 1;
+  e.attackTimer = 650;
+  e.warningRemaining = 0;
+  e.warningStartedAt = -1;
+  showBanner('首领 · 二阶段', '盯准缺口，绕开环形弹幕', '#ff8a65', 2.2, 'bottom');
+  Sound.play('enrage');
+  Sound.setIntensity(3);
+  addRing(e.x, e.y, 190 * WORLD_SCALE, '#ffab40', 0.8);
+  screenShake = 8;
+  emit('boss_phase', { bossId: e.id, phase: 2, hp: Math.max(0, Math.round(e.hp)) });
+}
+
+function armBossAttack(e) {
+  const useRing = e.phaseTwo && e.attackSequence % 3 === 1;
+  e.warningPattern = useRing ? 'ring' : 'fan';
+  e.warningAngle = useRing
+    ? (Math.floor(e.attackSequence / 2) % 8) * Math.PI / 8
+    : Math.atan2(player.y - e.y, player.x - e.x);
+  e.warningRemaining = 800;
+  e.warningStartedAt = gameTime;
+  e.attackSequence++;
+  Sound.play('warn');
 }
 
 function simulateStep() {
@@ -2039,7 +2174,7 @@ function simulateStep() {
     lastSpawn = gameTime;
   }
 
-  if (gameTime - lastFire >= player.fireInterval - 1e-6) {
+  if (gameTime - lastFire >= getFireInterval() - 1e-6) {
     fire();
     lastFire = gameTime;
   }
@@ -2066,7 +2201,7 @@ function simulateStep() {
     if (player.auraTimer >= 250 - 1e-6) {
       player.auraTimer = Math.max(0, player.auraTimer - 250);
       player.auraTicks++;
-      const radius = (player.evolutions.starRing && player.auraTicks % 4 === 0) ? 135 * WORLD_SCALE : 90 * WORLD_SCALE;
+      const radius = (player.evolutions.starRing && player.auraTicks % 5 === 0) ? 135 * WORLD_SCALE : 90 * WORLD_SCALE;
       player.auraRadius = radius;
       lastAuraRadius = radius;
       for (const e of [...enemies]) {
@@ -2092,7 +2227,7 @@ function simulateStep() {
         if (b.echoPending) {
           b.echoPending = false;
           if (player.evolutions.echo) {
-            lastEchoDamage = player.damage * 0.3;
+            lastEchoDamage = player.damage * 0.35;
             explodeAt(b.x, b.y, 55, lastEchoDamage);
           }
         }
@@ -2123,6 +2258,7 @@ function simulateStep() {
     e.y += Math.sin(a) * e.speed * dt / 1000;
     if (e.hitFlash > 0) e.hitFlash -= dt;
     if (e.isFinalBoss) {
+      if (!e.phaseTwo && e.hp <= e.maxHp * 0.5) enterBossPhaseTwo(e);
       if (e.warningRemaining > 0) {
         e.warningRemaining -= dt;
         if (e.warningRemaining <= 1e-6) {
@@ -2130,18 +2266,17 @@ function simulateStep() {
           bossWarnings.push({
             startMs: e.warningStartedAt,
             fireMs: gameTime,
-            durationMs: gameTime - e.warningStartedAt
+            durationMs: gameTime - e.warningStartedAt,
+            pattern: e.warningPattern
           });
-          fireBossVolley(e);
+          if (e.warningPattern === 'ring') fireBossRing(e, e.warningAngle);
+          else fireBossVolley(e);
           e.attackTimer = 1300;
         }
       } else {
         e.attackTimer -= dt;
         if (e.attackTimer <= 0) {
-          e.warningRemaining = 800;
-          e.warningStartedAt = gameTime;
-          Sound.play('warn');
-          addFloatingText(e.x, e.y - 54, '首领蓄力!', '#ff5252');
+          armBossAttack(e);
         }
       }
     } else if (e.kind === 'shooter' || e.kind === 'elite') {
@@ -2194,10 +2329,7 @@ function simulateStep() {
       Sound.play('exp');
       expGems.splice(i, 1);
       player.gemsPicked++;
-      if (player.evolutions.lightstrike && player.gemsPicked % 5 === 0) {
-        player.speedBuffTimer = 3000;
-        addFloatingText(player.x, player.y - 46, '追光触发!', '#80deea');
-      }
+      if (player.evolutions.lightstrike && player.gemsPicked % LIGHTSTRIKE.gemInterval === 0) triggerLightstrikePulse();
       gainExp(g.value, true);
     }
   }
@@ -2271,8 +2403,29 @@ function update(dt) {
   }
 }
 
+function getFireInterval() {
+  return player.fireInterval
+    * (player.evolutions.lightstrike ? LIGHTSTRIKE.permanentAttackInterval : 1)
+    * (player.speedBuffTimer > 0 ? LIGHTSTRIKE.pulseAttackInterval : 1);
+}
+
 function getMoveSpeed() {
-  return player.speed * WORLD_SCALE * (player.speedBuffTimer > 0 ? 1.15 : 1);
+  return player.speed * WORLD_SCALE
+    * (player.evolutions.lightstrike ? LIGHTSTRIKE.permanentMoveSpeed : 1)
+    * (player.speedBuffTimer > 0 ? LIGHTSTRIKE.pulseMoveSpeed : 1);
+}
+
+function triggerLightstrikePulse() {
+  player.speedBuffTimer = LIGHTSTRIKE.boostMs;
+  addFloatingText(player.x, player.y - 46, '追光触发!', '#80deea');
+  addRing(player.x, player.y, LIGHTSTRIKE.radius * WORLD_SCALE, '#80deea', 0.35);
+  Sound.play('lightstrike');
+  const damage = LIGHTSTRIKE.baseDamage + player.damage * LIGHTSTRIKE.damageMultiplier;
+  for (const e of [...enemies]) {
+    if (dist(player.x, player.y, e.x, e.y) < LIGHTSTRIKE.radius * WORLD_SCALE + e.radius) {
+      damageEnemy(e, damage, e.x, e.y, false, true);
+    }
+  }
 }
 
 // ===== 渲染 =====
@@ -2399,7 +2552,9 @@ function drawBanner() {
   const w = Math.min(W - 32, 324);
   const h = banner.subtitle ? 64 : 46;
   const x = (W - w) / 2;
-  const y = H * 0.26 + (1 - ratio) * 8;
+  const y = banner.placement === 'bottom'
+    ? H - h - 44 + (1 - ratio) * 8
+    : H * 0.26 + (1 - ratio) * 8;
   ctx.save();
   ctx.globalAlpha = alpha;
   fillRoundRect(x, y, w, h, 16, 'rgba(8,16,32,0.92)', banner.color, 2);
@@ -2430,8 +2585,8 @@ function drawEnemy(e) {
   ctx.strokeStyle = 'rgba(255,255,255,0.34)';
   ctx.lineWidth = Math.max(1, r * 0.12);
   if (e.kind === 'boss') {
-    const pulse = 1.25 + Math.sin(gameTime / 150) * 0.05;
-    ctx.strokeStyle = 'rgba(255,82,82,0.5)';
+    const pulse = (e.phaseTwo ? 1.34 : 1.25) + Math.sin(gameTime / (e.phaseTwo ? 110 : 150)) * 0.05;
+    ctx.strokeStyle = e.phaseTwo ? 'rgba(255,171,64,0.68)' : 'rgba(255,82,82,0.5)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, r * pulse, 0, Math.PI * 2);
@@ -2518,7 +2673,7 @@ function drawEnemy(e) {
     ctx.fillStyle = '#ffeb3b';
     ctx.font = `bold ${Math.max(10, 12 * WORLD_SCALE)}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText('首领', e.x, e.y + 4);
+    ctx.fillText(e.phaseTwo ? '首领 II' : '首领', e.x, e.y + 4);
   } else if (e.kind === 'elite') {
     ctx.fillStyle = '#4e342e';
     ctx.font = `bold ${Math.max(9, 10.5 * WORLD_SCALE)}px sans-serif`;
@@ -2531,12 +2686,42 @@ function drawEnemy(e) {
   fillRoundRect(e.x - bw / 2, by, bw, bh, bh / 2, 'rgba(8,14,28,0.75)');
   const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
   if (ratio > 0) fillRoundRect(e.x - bw / 2, by, Math.max(1.5, bw * ratio), bh, bh / 2, e.kind === 'boss' ? '#ffd54f' : '#ff6b6b');
-  if (e.isFinalBoss && e.warningRemaining > 0) {
-    ctx.fillStyle = 'rgba(255,82,82,0.2)';
+  if (e.isFinalBoss && e.warningRemaining > 0) drawBossTelegraph(e);
+}
+
+function drawBossTelegraph(e) {
+  const radius = 170 * WORLD_SCALE;
+  if (e.warningPattern === 'ring') {
+    const count = 16;
+    ctx.strokeStyle = 'rgba(255,171,64,0.28)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(e.x, e.y, 150 * WORLD_SCALE, 0, Math.PI * 2);
-    ctx.fill();
+    for (let k = 0; k < count; k++) {
+      if (isBossRingGap(k)) continue;
+      const angle = e.warningAngle + k * Math.PI * 2 / count;
+      ctx.moveTo(e.x + Math.cos(angle) * e.radius, e.y + Math.sin(angle) * e.radius);
+      ctx.lineTo(e.x + Math.cos(angle) * radius, e.y + Math.sin(angle) * radius);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(129,199,132,0.8)';
+    ctx.lineWidth = 4;
+    for (const center of [e.warningAngle + Math.PI * 3 / 16, e.warningAngle + Math.PI * 19 / 16]) {
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, radius, center - 0.84, center + 0.84);
+      ctx.stroke();
+    }
+    return;
   }
+  const angle = Math.atan2(player.y - e.y, player.x - e.x);
+  ctx.fillStyle = 'rgba(255,82,82,0.16)';
+  ctx.strokeStyle = 'rgba(255,112,67,0.58)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(e.x, e.y);
+  ctx.arc(e.x, e.y, radius, angle - 0.68, angle + 0.68);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 }
 
 function evolutionText() {
@@ -2603,9 +2788,9 @@ function draw() {
     ctx.beginPath(); ctx.arc(b.x, b.y, radius, 0, Math.PI * 2); ctx.fill();
   }
   for (const b of enemyBullets) {
-    ctx.fillStyle = 'rgba(255,64,129,0.3)';
+    ctx.fillStyle = b.kind === 'ring' ? 'rgba(255,171,64,0.3)' : 'rgba(255,64,129,0.3)';
     ctx.beginPath(); ctx.arc(b.x, b.y, b.radius * 2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff4081';
+    ctx.fillStyle = b.kind === 'ring' ? '#ffab40' : '#ff4081';
     ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill();
   }
   for (const item of items) {
@@ -2777,7 +2962,7 @@ function draw() {
   }
   if (combo > 1) {
     ctx.textAlign = 'center';
-    ctx.fillStyle = combo >= 30 ? '#ff5252' : '#ffd54f';
+    ctx.fillStyle = combo >= 25 ? '#ff5252' : '#ffd54f';
     ctx.font = 'bold 18px sans-serif';
     ctx.fillText(`${combo} 连击  x${(1 + Math.floor(combo / 10) * 0.5).toFixed(1)}`, W / 2, HUD_TOP + 64);
   }
@@ -2785,7 +2970,7 @@ function draw() {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffb74d';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText(`首领 HP ${Math.ceil(finalBoss.hp)}/${finalBoss.maxHp}`, W / 2, HUD_TOP + 92);
+    ctx.fillText(`${finalBoss.phaseTwo ? '首领Ⅱ' : '首领'} HP ${Math.ceil(finalBoss.hp)}/${finalBoss.maxHp}`, W / 2, HUD_TOP + 92);
     const bossBarW = Math.min(180, W - 190);
     fillRoundRect(W / 2 - bossBarW / 2, HUD_TOP + 110, bossBarW, 8, 4, 'rgba(8,14,28,0.78)');
     const bossRatio = Math.max(0, Math.min(1, finalBoss.hp / finalBoss.maxHp));
@@ -2962,7 +3147,7 @@ function draw() {
     ctx.fillText(`升级！等级 ${player.level}`, W / 2, first.y - 56);
     ctx.fillStyle = '#ccc';
     ctx.font = '14px sans-serif';
-    ctx.fillText('选择一个技能（推荐仅为建议）', W / 2, first.y - 26);
+    ctx.fillText(levelRecommendationText(), W / 2, first.y - 26);
     for (let i = 0; i < levelOptions.length; i++) {
       const opt = levelOptions[i];
       const rect = levelCardRect(i);
@@ -3037,7 +3222,7 @@ function draw() {
     } else {
       ctx.fillStyle = '#7890b0';
       ctx.font = '11px sans-serif';
-      ctx.fillText(activeOffer.footer || '跳过不影响通关', W / 2, rects.card.y + 216);
+      ctx.fillText(activeOffer.footer || '可直接跳过 · 不领取则无补给增益', W / 2, rects.card.y + 216);
     }
     drawButton(rects.claim, activeOffer.busy ? '加载中…' : activeOffer.claimLabel, '#1e88e5', '#64b5f6', '#fff', 18);
     drawButton(rects.skip, activeOffer.skipLabel, '#263238', '#80cbc4', '#e0f2f1', 17);
